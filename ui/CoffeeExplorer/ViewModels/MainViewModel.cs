@@ -579,6 +579,7 @@ namespace CoffeeExplorer.ViewModels
             }
             else
             {
+                Log.Write("Context menu package: " + package_error);
                 ShowError(Tr("The Windows 11 context menu entry could not be added"),
                            Tr("\"Open with Coffee Explorer\" is available under Show more options. Windows refused the context menu package:") + "\n\n" + package_error);
             }

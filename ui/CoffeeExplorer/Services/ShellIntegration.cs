@@ -244,7 +244,8 @@ namespace CoffeeExplorer.Services
                     return false;
                 }
 
-                bool hide = IsWindows11 && IsPackageInstalled;
+                // With the classic menu forced back, explorer never shows the package entry, the classic verb has to stay.
+                bool hide = IsWindows11 && IsPackageInstalled && !IsClassicMenuForced;
                 bool hidden = verb.GetValue(LEGACY_DISABLE) != null;
 
                 if (hide == hidden)
@@ -275,9 +276,40 @@ namespace CoffeeExplorer.Services
             }
         }
 
+        // The Windows 11 compact menu turned off. The empty 'InprocServer32' of the menu CLSID (set by hand,
+        // or by external tool). Explorer then shows only the classic menu, where
+        // entries of packages do not appear.
+        public static bool IsClassicMenuForced
+        {
+            get
+            {
+                try
+                {
+                    const string MENU_KEY = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32";
+
+                    foreach (RegistryKey root in new[] { Registry.CurrentUser, Registry.LocalMachine })
+                    {
+                        using RegistryKey? key = root.OpenSubKey(MENU_KEY);
+
+                        if (key != null && string.IsNullOrEmpty(key.GetValue(null) as string))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
+        }
+
+        // On every start. The classic menu may have been turned on or off since the last one.
         public static void Migrate()
         {
-            //
+            SyncClassicVerb();
         }
 
         public static void Unregister()
@@ -432,7 +464,14 @@ namespace CoffeeExplorer.Services
                 if (process.ExitCode != 0)
                 {
                     string text = errors.Result.Trim();
-                    Log.Write("Package registration: " + text);
+
+                    // An untrusted certificate is the expected first answer on a new computer, the caller trusts it and tries
+                    // again. Errors that remain are logged by the caller.
+                    if (!IsTrustError(text))
+                    {
+                        Log.Write("Package registration: " + text);
+                    }
+
                     error = text.Length > 0 ? ShortError(text) : $"PowerShell exit code {process.ExitCode}";
                     return null;
                 }

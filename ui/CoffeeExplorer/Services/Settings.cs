@@ -88,8 +88,8 @@ namespace CoffeeExplorer.Services
 
         public AppSettings Clone()
         {
-            string text = JsonSerializer.Serialize(this);
-            return JsonSerializer.Deserialize<AppSettings>(text) ?? new AppSettings();
+            string text = JsonSerializer.Serialize(this, SettingsStore.Options);
+            return JsonSerializer.Deserialize<AppSettings>(text, SettingsStore.Options) ?? new AppSettings();
         }
     }
 
@@ -109,9 +109,12 @@ namespace CoffeeExplorer.Services
         private static readonly JsonSerializerOptions s_Options = new()
         {
             WriteIndented = true,
+            NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
             Converters = { new JsonStringEnumConverter() },
             TypeInfoResolver = SettingsJsonContext.Default
         };
+
+        internal static JsonSerializerOptions Options => s_Options;
 
         private static string? m_FilePath;
 
